@@ -223,3 +223,15 @@ test('record, badges and leaderboard count bets, not stake sizes', () => {
   t.chain.send(bob, BOOK, 'leave');
   assert.equal(t.chain.view(bob, BOOK, 'leaderboard', ['0']).total, 0);
 });
+
+test('a kickoff moved earlier closes betting', () => {
+  const t = setup();
+  t.post(t.match('a'), t.match('b'));
+  const legA = t.leg('a');
+  const legB = t.leg('b');
+  t.chain.send(reporter, BOOK, 'reschedule', ['a', '1']);
+  t.post(t.match('b', { start: '1' }));
+  assert.throws(() => t.bet([legA]), /closed/);
+  assert.throws(() => t.bet([legB]), /closed/);
+  assert.throws(() => t.chain.send(bob, BOOK, 'reschedule', ['a', '1']), /reporter only/);
+});

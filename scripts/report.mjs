@@ -69,12 +69,19 @@ async function odds(matches) {
   const now = Date.now();
   for (const league of LEAGUES) {
     // Listing events is free; odds are not.
-    const events = (await api(`/${league.key}/events`)).filter((e) => {
+    const listed = await api(`/${league.key}/events`);
+    const open = matches.filter((m) => m.state === 'open' && m.league === league.league);
+    // A moved kickoff is passed on at once: betting must close on time.
+    for (const match of open) {
+      const event = listed.find((e) => e.id === match.id);
+      const start = event && String(Date.parse(event.commence_time));
+      if (start && start !== match.start) await send(`move ${match.home} v ${match.away}`, 'reschedule', [match.id, start]);
+    }
+    const events = listed.filter((e) => {
       const start = Date.parse(e.commence_time);
       return start > now && start < now + AHEAD;
     });
     if (!events.length) continue;
-    const open = matches.filter((m) => m.state === 'open' && m.league === league.league);
     const newest = Math.max(0, ...open.map((m) => Number(m.updated)));
     if (now - newest < REFRESH) continue;
     const priced = await api(`/${league.key}/odds`, { regions: 'eu', markets: league.markets.join(','), oddsFormat: 'decimal' });

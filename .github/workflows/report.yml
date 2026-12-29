@@ -1,0 +1,28 @@
+name: Report odds and results
+
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: report
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    env:
+      REPORTER_KEY: ${{ secrets.REPORTER_KEY }}
+      ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - if: env.REPORTER_KEY != '' && env.ODDS_API_KEY != ''
+        run: node scripts/report.mjs

@@ -209,7 +209,11 @@ function page(total, start) {
       assert(SPORTS.includes(item.sport), 'no such sport');
       assert(!before || before.sport === item.sport, 'the sport cannot change');
       const start = uint(item.start);
-      if (start <= chain.blockTimestamp) continue;
+      if (start <= chain.blockTimestamp) {
+        // Kickoff moved to now or earlier: stop taking bets.
+        if (before) save('match:' + id, { ...before, start: String(chain.blockTimestamp) });
+        continue;
+      }
       const markets = {};
       for (const [key, market] of Object.entries(item.markets || {})) markets[key] = checkMarket(key, market, item.sport);
       save('match:' + id, {
@@ -228,6 +232,16 @@ function page(total, start) {
         storage.set('matches', n + 1);
       }
     }
+  },
+  // Moves kickoff without touching the odds or their age. A time that has
+  // passed closes betting at once.
+  reschedule(id, start) {
+    noValue();
+    onlyReporter();
+    const match = matchOf(id);
+    assert(stateOf(match) === 'open', 'the match has started');
+    const at = uint(start);
+    save('match:' + id, { ...match, start: String(at > chain.blockTimestamp ? at : chain.blockTimestamp) });
   },
   // The final score (after 90 minutes for soccer). Can be sent again to correct
   // it until the dispute window closes.
