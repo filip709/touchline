@@ -8,7 +8,12 @@ import { formatAse, parseAse, toHexAddress } from '@asentum/sdk';
 import { client, deploy, done, file, loadWallet } from './chain.mjs';
 
 const wallet = loadWallet('DEPLOYER_KEY', '.deployer.json');
-const balance = await wallet.getBalance();
+// Testnet nodes can be minutes apart, so a new balance may not show at once.
+let balance = await wallet.getBalance();
+for (let tries = 0; balance === 0n && tries < 10; tries++) {
+  await new Promise((resolve) => setTimeout(resolve, 6000));
+  balance = await wallet.getBalance();
+}
 console.log(`Deployer ${wallet.address} holds ${formatAse(balance)} ASE`);
 if (balance === 0n) {
   console.log('Send it some test ASE, then run this again.');

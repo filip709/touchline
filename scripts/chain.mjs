@@ -3,10 +3,22 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { AsentumClient, AsentumWallet } from '@asentum/sdk';
 
 export const RPC = 'https://testnet.asentum.com';
+
+// The testnet answers 502 now and then. Reads are asked again; a send is not,
+// as the transaction may have arrived.
+const plain = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const reading = (init?.method ?? 'GET') === 'GET' && String(input).startsWith(RPC);
+  for (let tries = 1; ; tries++) {
+    const res = await plain(input, init);
+    if (!reading || tries === 8 || ![502, 503, 504].includes(res.status)) return res;
+    await new Promise((resolve) => setTimeout(resolve, 3000 * tries));
+  }
+};
 export const client = new AsentumClient(RPC);
 export const file = (path) => new URL('../' + path, import.meta.url);
 // The testnet can take well over a minute to include a transaction.
-const TIMEOUT = 300_000;
+const TIMEOUT = 900_000;
 
 // A key from an environment variable (JSON), or from a git-ignored file that is
 // created on first use.
