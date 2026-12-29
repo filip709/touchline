@@ -38,8 +38,22 @@ export function loadWallet(envName, path) {
 // different gas limit: the node refuses an exact repeat as a duplicate.
 const RESEND_AFTER = 120_000;
 
+// Testnet nodes can be minutes apart, and one that is behind reports an old
+// nonce: a transaction with it is never included. So the highest of a few
+// answers is used, and never one this process has already used.
+let next = 0n;
+async function freshNonce(wallet) {
+  let nonce = next;
+  for (let i = 0; i < 4; i++) {
+    const seen = await wallet.getNonce().catch(() => 0n);
+    if (seen > nonce) nonce = seen;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return nonce;
+}
+
 export async function call(wallet, label, request) {
-  const nonce = await wallet.getNonce();
+  let nonce = await freshNonce(wallet);
   const sent = [];
   let refused;
   for (let attempt = 1; attempt <= 5; attempt++) {
@@ -47,6 +61,11 @@ export async function call(wallet, label, request) {
       sent.push(await wallet.sendCall({ ...request, nonce, gasLimit: 2_000_000n + BigInt(attempt) }));
     } catch (err) {
       // An earlier copy may have been included meanwhile.
+      const behind = !sent.length && /stale nonce: account is at (\d+)/.exec(err.message);
+      if (behind) {
+        nonce = BigInt(behind[1]);
+        continue;
+      }
       if (!sent.length) throw err;
       refused = err;
     }
@@ -55,6 +74,7 @@ export async function call(wallet, label, request) {
       for (const tx of sent) {
         const receipt = await client.getReceipt(tx.hash).catch(() => null);
         if (!receipt) continue;
+        next = nonce + 1n;
         if (!receipt.success) throw new Error(`${label} failed: ${receipt.error}`);
         console.log(`${label}: ok`);
         return;
@@ -67,8 +87,10 @@ export async function call(wallet, label, request) {
 }
 
 export async function deploy(wallet, name, source) {
-  const contract = await wallet.deploy(source);
+  const nonce = await freshNonce(wallet);
+  const contract = await wallet.deploy({ source, nonce });
   await contract.waitForDeploy(TIMEOUT);
+  next = nonce + 1n;
   console.log(`${name} deployed at ${contract.address}`);
   return contract.address;
 }
