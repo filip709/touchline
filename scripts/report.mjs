@@ -10,7 +10,7 @@
 // The key comes from REPORTER_KEY or .reporter.json.
 import { readFileSync } from 'node:fs';
 import { toAse1 } from '@asentum/sdk';
-import { client, done, file, loadWallet } from './chain.mjs';
+import { call, client, file, loadWallet } from './chain.mjs';
 import { LEAGUES, toMatch, finalScore } from './odds.mjs';
 
 const HOUR = 3_600_000;
@@ -24,7 +24,7 @@ const PLAYED = { soccer: 2 * HOUR, basketball: 3 * HOUR };
 const { book } = JSON.parse(readFileSync(file('web/src/deployment.json')));
 const wallet = loadWallet('REPORTER_KEY', '.reporter.json');
 const view = (method, args = []) => client.view(book, method, args);
-const send = async (label, method, args = []) => done(label, await wallet.sendCall({ to: book, method, args }));
+const send = (label, method, args = []) => call(wallet, label, { to: book, method, args });
 
 async function pages(method, total) {
   const all = [];

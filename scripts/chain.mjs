@@ -33,10 +33,37 @@ export function loadWallet(envName, path) {
   return wallet;
 }
 
-export async function done(label, tx) {
-  const receipt = await tx.wait(TIMEOUT);
-  if (!receipt.success) throw new Error(`${label} failed: ${receipt.error}`);
-  console.log(`${label}: ok`);
+// The testnet sometimes drops a transaction. It is sent again with the same
+// nonce, so at most one copy can ever be included. Each copy has a slightly
+// different gas limit: the node refuses an exact repeat as a duplicate.
+const RESEND_AFTER = 120_000;
+
+export async function call(wallet, label, request) {
+  const nonce = await wallet.getNonce();
+  const sent = [];
+  let refused;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      sent.push(await wallet.sendCall({ ...request, nonce, gasLimit: 2_000_000n + BigInt(attempt) }));
+    } catch (err) {
+      // An earlier copy may have been included meanwhile.
+      if (!sent.length) throw err;
+      refused = err;
+    }
+    const until = Date.now() + RESEND_AFTER;
+    while (Date.now() < until) {
+      for (const tx of sent) {
+        const receipt = await client.getReceipt(tx.hash).catch(() => null);
+        if (!receipt) continue;
+        if (!receipt.success) throw new Error(`${label} failed: ${receipt.error}`);
+        console.log(`${label}: ok`);
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+    console.log(`${label}: not in a block yet, sending again`);
+  }
+  throw refused ?? new Error(`${label}: not confirmed, check before trying again`);
 }
 
 export async function deploy(wallet, name, source) {

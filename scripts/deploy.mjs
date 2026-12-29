@@ -5,7 +5,7 @@
 // admin power too. BANK=<ASE> pays that much into the bank from the deployer.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { formatAse, parseAse, toHexAddress } from '@asentum/sdk';
-import { client, deploy, done, file, loadWallet } from './chain.mjs';
+import { call, client, deploy, file, loadWallet } from './chain.mjs';
 
 const wallet = loadWallet('DEPLOYER_KEY', '.deployer.json');
 // Testnet nodes can be minutes apart, so a new balance may not show at once.
@@ -44,6 +44,6 @@ await ensure('book', read('book', {
 await ensure('badges', read('badges', { __BOOK__: next.book }));
 
 if (process.env.BANK) {
-  await done('fund', await wallet.sendCall({ to: next.book, method: 'fund', args: [], value: parseAse(process.env.BANK) }));
+  await call(wallet, 'fund', { to: next.book, method: 'fund', args: [], value: parseAse(process.env.BANK) });
 }
 console.log('Saved addresses.');
