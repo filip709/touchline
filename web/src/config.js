@@ -9,6 +9,8 @@ export const BRAND = {
 export const RPC = 'https://testnet.asentum.com';
 export const BOOK = deployment.book;
 export const BADGE_CONTRACT = deployment.badges;
+// Earlier books. The owner can still take their banks out.
+export const OLD_BOOKS = deployment.oldBooks ?? [];
 
 // A team is a token community: the same tokens as on the Lattice swap.
 export const TEAMS = [
