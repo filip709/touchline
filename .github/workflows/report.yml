@@ -2,7 +2,7 @@ name: Report odds and results
 
 on:
   schedule:
-    - cron: '17 */2 * * *'
+    - cron: '43 */2 * * *'
   workflow_dispatch:
 
 permissions:
