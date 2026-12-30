@@ -1,7 +1,30 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toAse1 } from '@asentum/connect';
-import { BOOK } from './config';
+import { BOOK, OLD_BOOKS } from './config';
 import { formatAse, parseAmount } from './format';
+
+/** An earlier bank that still holds ASE, shown to the owner only. */
+function OldBank({ book, address }) {
+  const [info, setInfo] = useState(null);
+  useEffect(() => {
+    let current = true;
+    const read = () => book.client.view(address, 'info').then((i) => current && setInfo(i)).catch(() => {});
+    read();
+    const timer = setInterval(read, 15_000);
+    return () => { current = false; clearInterval(timer); };
+  }, [book.client, address]);
+  const free = info ? BigInt(info.bank) - BigInt(info.reserved) : 0n;
+  if (!free || book.account !== info.owner) return null;
+  return (
+    <div className="card">
+      <b>Earlier house bank</b>
+      <p className="muted small">The site no longer takes bets there. This sends what is free to your wallet.</p>
+      <button className="primary" disabled={book.status.busy} onClick={() => book.send('Withdraw from the earlier bank', address, 'withdraw', [String(free)])}>
+        Withdraw {formatAse(free, 2)} ASE
+      </button>
+    </div>
+  );
+}
 
 /** The house bank, with fund and withdraw for the owner. */
 export default function House({ book }) {
@@ -14,6 +37,7 @@ export default function House({ book }) {
     if (await book.send(label, BOOK, method, args, value)) setInput('');
   };
   return (
+    <>
     <div className="card">
       <b>House bank</b>
       <p className="muted small">The bank takes the other side of every bet. Money promised to open bets cannot be withdrawn.</p>
@@ -32,5 +56,7 @@ export default function House({ book }) {
         </>
       )}
     </div>
+    {OLD_BOOKS.map((address) => <OldBank key={address} book={book} address={address} />)}
+    </>
   );
 }
